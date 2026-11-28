@@ -1,15 +1,32 @@
 ---
 name: iphone-screen
-description: Capture the live screen of the USB-connected iPhone as a PNG from the Mac terminal, headlessly. Use when you need to see what is on the connected iPhone's screen right now, for example while driving or qualifying an app on a real device, checking what a manual step left on screen, or diagnosing why a device UI test is stuck.
+description: Capture the live screen of the USB-connected iPhone as a PNG and run Apple Vision OCR (text and pixel coordinates) from the Mac terminal, headlessly. Use when you need to see what is on the connected iPhone's screen right now or locate UI text coordinates, for example while driving or qualifying an app on a real device, checking what a manual step left on screen, or diagnosing why a device UI test is stuck.
 ---
 
 # iPhone screen
 
 ```sh
-<skill-dir>/scripts/iphone-shot <scratch-dir>/phone.png
+<skill-dir>/scripts/iphone-shot [--lang <auto|ko-KR,en-US,...>] <scratch-dir>/phone.png
 ```
 
-`<skill-dir>` is the directory holding this file (for example `~/.claude/skills/iphone-screen` or `~/.agents/skills/iphone-screen`). On success it prints `<path> <width>x<height>` and exits 0. Then view the PNG (Claude Code: `Read`; Codex: `view_image`); the command alone shows you nothing.
+`<skill-dir>` is the directory holding this file (for example `~/.claude/skills/iphone-screen` or `~/.agents/skills/iphone-screen`).
+
+OCR language defaults to `auto` (Apple Vision automatic language detection). Pass `--lang` with comma-separated BCP-47 tags or short codes (`ko`, `en`, `ja`, `zh`, `zh-Hans`, `zh-Hant`) to pin recognition languages (for example `--lang ko,en`).
+
+On success it saves the PNG, runs Apple Vision OCR (`VNRecognizeTextRequest`), prints JSON to stdout, and exits 0:
+
+```json
+{
+  "path": "/tmp/phone.png",
+  "width": 1179,
+  "height": 2556,
+  "texts": [
+    { "text": "Settings", "confidence": 1, "x": 540, "y": 132, "w": 98, "h": 44, "cx": 589, "cy": 154 }
+  ]
+}
+```
+
+Coordinates are top-left origin image pixels (`x`, `y`, `w`, `h` for the bounding box; `cx`, `cy` for the center). When visual inspection is needed beyond the OCR text, also view the PNG (Claude Code: `Read`; Codex: `view_image`).
 
 The first run compiles the grabber into `~/.cache/iphone-screen/` (needs `swiftc` from Xcode); later runs take about a second.
 
@@ -34,7 +51,8 @@ One line on stderr, non-zero exit.
 | 3 | `not authorized` | The terminal has no Camera permission. Ask the user to grant it. |
 | 4 | `no frame` | The phone was found but sent no video in 15 s, twice (a cold start is retried once automatically). Usually the phone locked or is busy; ask the user to unlock it, then run again. |
 | 5 | `cannot write` | The output path is not writable, for example its directory does not exist. |
-| 64 | `usage` | Pass exactly one argument, the output path. |
+| 6 | `ocr failed` | Apple Vision OCR failed on the captured frame. |
+| 64 | `usage` | Invalid arguments. Pass `<output.png>` and optional `--lang <auto|langs>`. |
 
 ## Sandboxed agents
 
